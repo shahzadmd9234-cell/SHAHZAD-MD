@@ -7,7 +7,7 @@ const config = {
     MONGODB_URL: process.env.MONGODB_URL || 'mongodb+srv://jawadmd:irfanmd@cluster0.cqcxhti.mongodb.net/?appName=Cluster0',
     
     // Fixed Database Name
-    DB_NAME: process.env.DB_NAME || 'queenmd',
+    DB_NAME: process.env.DB_NAME || 'shahzadmd',
     
     // Collections Configuration
     COLLECTIONS: {
