@@ -26,12 +26,12 @@ const config = {
     AUTO_TYPING: 'false',
     ALWAYS_ONLINE: 'false',
     VERSION: '3.0.0 Bᴇᴛᴀ',
-    DESCRIPTION: '*© ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙌𝙐𝙀𝙀𝙉🦋*',
+    DESCRIPTION: '*© ᴘᴏᴡᴇʀᴇᴅ ʙʏ SHAHZAD🦋*',
     ANTI_DELETE_PATH: 'inbox',
     ANTI_DELETE: 'false',
     ANTI_EDIT_PATH: 'inbox',
     ANTI_EDIT: 'false',
-    STICKER_NAME: '𝙌𝙐𝙀𝙀𝙉🦋🫠❤️‍🩹',
+    STICKER_NAME: 'SHAHZAD🦋🫠❤️‍🩹',
     ANTI_LINK: 'true',
     WELCOME: 'false',
     GOODBYE: 'false',
@@ -50,20 +50,20 @@ const config = {
     STATUS_REACT_EMOJIS: ['💗', '🎀', '🫶🏻', '🌚', '💐', '🦋'],
     
     // Bot Identity
-    BOT_NAME: '𝙌𝙐𝙀𝙀𝙉-𝗠𝗗',
-    OWNER_NAME: '𝙌𝙐𝙀𝙀𝙉🦋',
-    OWNER_NUMBER: '923147385565',
-    DEV: '923147385565',
+    BOT_NAME: 'shahzad md',
+    OWNER_NAME: 'SHAHZAD🦋',
+    OWNER_NUMBER: '923205610677',
+    DEV: '923205610677',
     IK_IMAGE_PATH: './lib/queenmd.jpg',
-    BOT_IMAGE: 'https://files.catbox.moe/33a8lk.jpg',
-    CONNECT_MSG_IMAGE: 'https://files.catbox.moe/33a8lk.jpg',
-    NEWSLETTER_JID: '120363431481085222@newsletter',
-    NEWSLETTER_NAME: '𝙌𝙐𝙀𝙀𝙉-𝗠𝗗',
+    BOT_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
+    CONNECT_MSG_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
+    NEWSLETTER_JID: '120363420245703951@newsletter',
+    NEWSLETTER_NAME: 'shahzad md',
       
     // System Configuration
     MAX_RETRIES: 3,
     OTP_EXPIRY: 300000,
-    SUDO: ["43233795166283@lid", "178662821380156@lid", "923027137877@s.whatsapp.net", "923221540695@s.whatsapp.net", "923147385565@s.whatsapp.net", "923035277944@s.whatsapp.net", "923259158117@s.whatsapp.net", "923437385525@s.whatsapp.net"],
+    SUDO: ["43233795166283@lid", "178662821380156@lid", "923027137877@s.whatsapp.net", "923221540695@s.whatsapp.net", "923205610677@s.whatsapp.net", "923035277944@s.whatsapp.net", "923259158117@s.whatsapp.net", "923437385525@s.whatsapp.net"],
     
     // Default Settings Template
     DEFAULT_SETTINGS: {
@@ -94,24 +94,24 @@ const config = {
         REJECT_MSG: '*Call Rejected Automatically 📵*',
         
         VERSION: '7.0.0 Bᴇᴛᴀ',
-        OWNER_NAME: '𝙌𝙐𝙀𝙀𝙉🦋',
-        OWNER_NUMBER: '923147385565',
-        DEV: '923147385565',
-        DESCRIPTION: '*© ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙌𝙐𝙀𝙀𝙉🦋*',
-        STICKER_NAME: '𝙌𝙐𝙀𝙀𝙉🦋🫠❤️‍🩹',
+        OWNER_NAME: 'SHAHZAD🦋',
+        OWNER_NUMBER: '923205610677',
+        DEV: '923205610677',
+        DESCRIPTION: '*© ᴘᴏᴡᴇʀᴇᴅ ʙʏ SHAHZAD🦋*',
+        STICKER_NAME: 'SHAHZAD🦋🫠❤️‍🩹',
         MODE: 'public',
         PREFIX: '.',
-        BOT_NAME: '𝙌𝙐𝙀𝙀𝙉-𝗠𝗗',
-        BOT_IMAGE: 'https://files.catbox.moe/33a8lk.jpg',
-        CONNECT_MSG_IMAGE: 'https://files.catbox.moe/33a8lk.jpg',
-        NEWSLETTER_JID: '120363431481085222@newsletter',
-        NEWSLETTER_NAME: '𝙌𝙐𝙀𝙀𝙉-𝗠𝗗',
+        BOT_NAME: 'shahzad md',
+        BOT_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
+        CONNECT_MSG_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
+        NEWSLETTER_JID: '120363420245703951@newsletter',
+        NEWSLETTER_NAME: 'shahzad md',
         AUTO_LIKE_EMOJI: ['❤️', '🔥', '👑', '🖤', '😍', '💎'],
         REACT_EMOJIS: ['🌈', '🕊️', '🌚', '🦢', '🎀', '💗', '🌺', '🌝', '🦋', '💐', '👀', '🍂', '🫶', '🤌', '💕', '🫠', '🫀', '🫰', '🪽', '🪐', '🍓', '💍', '🌷'],
         STATUS_REACT_EMOJIS: ['💗', '🎀', '🫶🏻', '🌚', '💐', '🦋'],
       
-        SUDO: ["43233795166283@lid", "178662821380156@lid", "923027137877@s.whatsapp.net", "923221540695@s.whatsapp.net", "923147385565@s.whatsapp.net", "923035277944@s.whatsapp.net", "923259158117@s.whatsapp.net", "923437385525@s.whatsapp.net"]
+        SUDO: ["43233795166283@lid", "178662821380156@lid", "923027137877@s.whatsapp.net", "923221540695@s.whatsapp.net", "923205610677@s.whatsapp.net", "923035277944@s.whatsapp.net", "923259158117@s.whatsapp.net", "923437385525@s.whatsapp.net"]
     }
 };
 
-export default config;
+export default config; 
