@@ -1,14 +1,14 @@
 {
-  "name": "QUEEN-MD",
+  "name": "SHAHZAD-MD",
   "version": "1.4.0",
   "type": "module",
-  "description": "QUEEN WhatsApp Bot",
+  "description": "SHAHZAD WhatsApp Bot",
   "main": "index.js",
   "scripts": {
     "start": "node --expose-gc index.js",
-    "start:pm2": "pm2 start index.js --node-args='--expose-gc' --deep-monitoring --name QUEEN-MD",
-    "stop": "pm2 stop QUEEN-MD",
-    "restart": "pm2 restart QUEEN-MD"
+    "start:pm2": "pm2 start index.js --node-args='--expose-gc' --deep-monitoring --name SHAHZAD-MD",
+    "stop": "pm2 stop SHAHZAD-MD",
+    "restart": "pm2 restart SHAHZAD-MD"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "github:WhiskeySockets/Baileys",
