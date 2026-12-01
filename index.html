@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHAHZAD-MD Pairing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0d1117; color: white; font-family: sans-serif; }
+        .glow-btn { box-shadow: 0 0 15px rgba(34, 197, 94, 0.4); }
+    </style>
+</head>
+<body class="flex justify-center items-center min-h-screen p-4">
+
+    <div class="bg-[#111827] border border-gray-800 rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
+        
+        <!-- Logo Section -->
+        <div class="text-center mb-6">
+            <div class="bg-green-500 w-16 h-16 rounded-full mx-auto flex items-center justify-center mb-3">
+                <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <h1 class="text-2xl font-bold text-green-400">SHAHZAD-MD</h1>
+            <p class="text-gray-400 text-sm">Generate Your Pairing Code</p>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="flex justify-between text-center text-xs mb-6 bg-[#1f2937] p-3 rounded-lg">
+            <div><span class="block text-green-400 font-bold text-lg">100</span>Servers</div>
+            <div><span class="block text-green-400 font-bold text-lg">99</span>Active</div>
+            <div><span class="block text-green-400 font-bold text-lg">170</span>Bots</div>
+            <div><span class="block text-green-400 font-bold text-lg">96%</span>Health</div>
+        </div>
+
+        <!-- Input Section (Locked Number) -->
+        <div class="mb-4">
+            <label class="text-sm text-gray-400 mb-2 block">WhatsApp Number</label>
+            <input type="text" id="phone" value="923205610677" readonly class="w-full bg-[#1f2937] border border-gray-700 text-gray-400 cursor-not-allowed p-3 rounded-lg focus:outline-none">
+            <p class="text-xs text-gray-500 mt-1">Yeh number fix kar diya gaya hai.</p>
+        </div>
+
+        <!-- Button -->
+        <button onclick="getPairCode()" id="pairBtn" class="w-full bg-green-500 text-black font-bold py-3 rounded-lg glow-btn hover:bg-green-400 transition">
+            🔗 Generate Pair Code
+        </button>
+
+        <!-- Code Display -->
+        <div id="codeDisplay" class="mt-4 bg-[#1f2937] border border-gray-700 p-4 rounded-lg text-center hidden">
+            <p class="text-gray-400 text-sm mb-1">Your Pair Code:</p>
+            <h2 id="pairCodeText" class="text-3xl font-mono text-white tracking-widest">XXXX-XXXX</h2>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading" class="text-center mt-4 hidden text-green-400 font-semibold">
+            Please wait, code generate ho raha hai...
+        </div>
+    </div>
+
+    <script>
+        async function getPairCode() {
+            const phone = document.getElementById('phone').value;
+            const btn = document.getElementById('pairBtn');
+            const loading = document.getElementById('loading');
+            const codeDisplay = document.getElementById('codeDisplay');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+            loading.classList.remove('hidden');
+            codeDisplay.classList.add('hidden');
+
+            try {
+                // ⚠️ Yahan apne Render/Railway wale backend ka URL dalein
+                const backendURL = 'https://your-backend-url.onrender.com/api/pair'; 
+
+                const response = await fetch(backendURL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phoneNumber: phone })
+                });
+
+                const data = await response.json();
+
+                if(data.success) {
+                    document.getElementById('pairCodeText').innerText = data.code;
+                    codeDisplay.classList.remove('hidden');
+                } else {
+                    alert("Error: " + data.error);
+                }
+            } catch (error) {
+                alert("Backend connect nahi ho raha! Check karein ke server on hai.");
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+                loading.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+  </html>
