@@ -1,6 +1,6 @@
 import { cmd } from './command.js';
 import yts from 'yt-search';
-import ytdl from '@distube/ytdl-core';
+import axios from 'axios';
 
 cmd({
     pattern: "song",
@@ -20,26 +20,26 @@ cmd({
 
         await m.reply(`🎶 *Found:* ${video.title}\n⏳ *Downloading audio, please wait...*`);
 
-        // Yahan humne YouTube ko bypass karne ke liye Browser ka User-Agent add kiya hai
-        const audioStream = ytdl(video.url, { 
-            filter: 'audioonly', 
-            quality: 'highestaudio',
-            highWaterMark: 1 << 25,
-            requestOptions: {
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-                }
-            }
-        });
+        // YouTube ne IP block kiya hai, isliye hum API use kar rahe hain
+        const apiUrl = `https://api.bk9.site/downloader/ytmp3?url=${encodeURIComponent(video.url)}`;
+        const response = await axios.get(apiUrl);
 
+        // Check karte hain ke API ne sahi response diya hai ya nahi
+        if (!response.data || !response.data.status || !response.data.result || !response.data.result.download_url) {
+            return m.reply('❌ *Download server is currently down. Try another song or later.*');
+        }
+
+        const audioUrl = response.data.result.download_url;
+        
+        // API se mile direct link ko send karein
         await conn.sendMessage(m.chat, { 
-            audio: audioStream, 
+            audio: { url: audioUrl }, 
             mimetype: 'audio/mp4',
             fileName: `${video.title}.mp3`
         }, { quoted: m });
 
     } catch (error) {
         console.error("Play command error:", error);
-        await m.reply(`❌ *Error:* YouTube ne response block kar diya hai.`);
+        await m.reply(`❌ *Error:* Download server is busy or down.`);
     }
 });
