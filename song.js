@@ -1,6 +1,6 @@
 import { cmd } from './command.js';
 import yts from 'yt-search';
-import axios from 'axios';
+import yt from '@denzy-official/youtube_scraper';
 
 cmd({
     pattern: "song",
@@ -20,18 +20,15 @@ cmd({
 
         await m.reply(`🎶 *Found:* ${video.title}\n⏳ *Downloading audio, please wait...*`);
 
-        // YouTube ne IP block kiya hai, isliye hum API use kar rahe hain
-        const apiUrl = `https://api.bk9.site/downloader/ytmp3?url=${encodeURIComponent(video.url)}`;
-        const response = await axios.get(apiUrl);
-
-        // Check karte hain ke API ne sahi response diya hai ya nahi
-        if (!response.data || !response.data.status || !response.data.result || !response.data.result.download_url) {
-            return m.reply('❌ *Download server is currently down. Try another song or later.*');
+        // Naya tarika: Direct link library se lein
+        const result = await yt.ytmp3(video.url);
+        
+        if (!result || !result.download || !result.download.url) {
+            return m.reply('❌ *Failed to fetch audio link. Try again.*');
         }
 
-        const audioUrl = response.data.result.download_url;
-        
-        // API se mile direct link ko send karein
+        const audioUrl = result.download.url;
+
         await conn.sendMessage(m.chat, { 
             audio: { url: audioUrl }, 
             mimetype: 'audio/mp4',
@@ -40,6 +37,6 @@ cmd({
 
     } catch (error) {
         console.error("Play command error:", error);
-        await m.reply(`❌ *Error:* Download server is busy or down.`);
+        await m.reply(`❌ *Error:* YouTube download is temporarily blocked.`);
     }
 });
