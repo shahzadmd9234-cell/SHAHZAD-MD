@@ -1,9 +1,9 @@
-import { cmd } from ./command.js'; // <--- Yahan ../command.js kiya hai
+import { cmd } from './command.js';
 import yts from 'yt-search';
 import ytdl from '@distube/ytdl-core';
 
 cmd({
-    pattern: "song", 
+    pattern: "song",
     desc: "Download audio from YouTube",
     category: "downloader",
     filename: __filename
@@ -20,10 +20,16 @@ cmd({
 
         await m.reply(`🎶 *Found:* ${video.title}\n⏳ *Downloading audio, please wait...*`);
 
+        // Yahan humne YouTube ko bypass karne ke liye Browser ka User-Agent add kiya hai
         const audioStream = ytdl(video.url, { 
             filter: 'audioonly', 
             quality: 'highestaudio',
-            highWaterMark: 1 << 25 
+            highWaterMark: 1 << 25,
+            requestOptions: {
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                }
+            }
         });
 
         await conn.sendMessage(m.chat, { 
