@@ -1,6 +1,6 @@
 import { cmd } from './command.js';
 import yts from 'yt-search';
-import yt from '@denzy-official/youtube_scraper';
+import ytdl from 'ytdl-core'; // Naya import
 
 cmd({
     pattern: "song",
@@ -8,35 +8,30 @@ cmd({
     category: "downloader",
     filename: __filename
 }, async (conn, m, text) => {
-    if (!text) return m.reply("⚠️ Please give me a song name. Example: .song najaa");
+    if (!text) return m.reply("⚠️ Please give me a song name.");
 
     try {
         await m.reply('🔍 *Searching YouTube...*');
-        
+
         const search = await yts(text);
-        const video = search.videos[0]; 
+        const video = search.videos[0];
 
         if (!video) return m.reply('❌ *No results found.*');
 
-        await m.reply(`🎶 *Found:* ${video.title}\n⏳ *Downloading audio, please wait...*`);
+        await m.reply(`🎵 *Found:* ${video.title}\n⏳ *Downloading audio...*`);
 
-        // Naya tarika: Direct link library se lein
-        const result = await yt.ytmp3(video.url);
-        
-        if (!result || !result.download || !result.download.url) {
-            return m.reply('❌ *Failed to fetch audio link. Try again.*');
-        }
+        // ytdl-core se direct audio stream download karein
+        const stream = ytdl(video.url, { filter: 'audioonly', quality: 'highestaudio' });
 
-        const audioUrl = result.download.url;
-
-        await conn.sendMessage(m.chat, { 
-            audio: { url: audioUrl }, 
+        // Stream ko WhatsApp par send karein
+        await conn.sendMessage(m.chat, {
+            audio: stream,
             mimetype: 'audio/mp4',
             fileName: `${video.title}.mp3`
         }, { quoted: m });
 
     } catch (error) {
-        console.error("Play command error:", error);
-        await m.reply(`❌ *Error:* YouTube download is temporarily blocked.`);
+        console.error("Song command error:", error);
+        await m.reply('❌ *Error:* YouTube download is temporarily unavailable.');
     }
 });
