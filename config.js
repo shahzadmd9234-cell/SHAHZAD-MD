@@ -54,9 +54,9 @@ const config = {
     OWNER_NAME: 'SHAHZAD🦋',
     OWNER_NUMBER: '923205610677',
     DEV: '923205610677',
-    IK_IMAGE_PATH: './lib/queenmd.jpg',
-    BOT_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
-    CONNECT_MSG_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
+    IK_IMAGE_PATH: './lib/shahzadmd.jpg', // <--- Yahan change kiya gaya hai
+    BOT_IMAGE: 'https://files.catbox.moe/uufj0d.jpg', // <--- Nayi photo ka link lagaya gaya hai
+    CONNECT_MSG_IMAGE: 'https://files.catbox.moe/uufj0d.jpg', // <--- Nayi photo ka link lagaya gaya hai
     NEWSLETTER_JID: '120363420245703951@newsletter',
     NEWSLETTER_NAME: 'shahzad md',
       
@@ -102,8 +102,8 @@ const config = {
         MODE: 'public',
         PREFIX: '.',
         BOT_NAME: 'shahzad md',
-        BOT_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
-        CONNECT_MSG_IMAGE: 'https://files.catbox.moe/j1mgmq.jpeg',
+        BOT_IMAGE: 'https://files.catbox.moe/uufj0d.jpg', // <--- Nayi photo ka link lagaya gaya hai
+        CONNECT_MSG_IMAGE: 'https://files.catbox.moe/uufj0d.jpg', // <--- Nayi photo ka link lagaya gaya hai
         NEWSLETTER_JID: '120363420245703951@newsletter',
         NEWSLETTER_NAME: 'shahzad md',
         AUTO_LIKE_EMOJI: ['❤️', '🔥', '👑', '🖤', '😍', '💎'],
