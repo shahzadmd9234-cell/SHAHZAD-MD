@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="https://files.catbox.moe/j1mgmq.jpeg" alt="SHAHZAD MD" width="100%">
+  <img src="https://files.catbox.moe/uufj0d.jpg" alt="SHAHZAD MD" width="100%">
 
   <h1>SHAHZAD MD</h1>
   <p><b>Powered By SHAHZAD MD</b></p>
@@ -19,8 +19,8 @@
 
   <h3>| Deploy New Version `15.0.5` |</h3>
 
-  <!-- Yahan aap apni nayi banayi hui photo ka link dalenge (Jo aap ne Canva se banai hai) -->
-  <img src="https://files.catbox.moe/j1mgmq.jpeg" alt="SHAHZAD MD Profile" width="80%" style="border-radius: 10px;">
+  <!-- Aapki nayi photo yahan lag gayi hai -->
+  <img src="https://files.catbox.moe/uufj0d.jpg" alt="SHAHZAD MD Profile" width="80%" style="border-radius: 10px;">
 
   <br><br>
   
@@ -50,7 +50,7 @@
   <h2>📢 OFFICIAL SUPPORT CHANNEL</h2>
   <p>📢 Get updates, fixes, and sneak peeks directly from the official channel.</p>
   
-  <!-- Yeh raha aapka channel link -->
+  <!-- Aapka channel link yahan hai -->
   <a href="https://whatsapp.com/channel/0029Vb5tqOg11ulWou7nCZ0O">
     <img src="https://img.shields.io/badge/WHATSAPP-JOIN%20CHANNEL%20NOW-purple?style=for-the-badge&logo=whatsapp" alt="Join Channel">
   </a>
@@ -58,7 +58,7 @@
   <br><br>
 
   <h2>Credits 🛠️</h2>
-  <p><b>Creator:</b><br>AHMAD MD (Official Creator)</p>
+  <p><b>Creator:</b><br>SHAHZAD MD (Official Creator)</p>
 
   <h2>🧠 DEVELOPER NOTICE</h2>
   <p>🚫 This project is <b>NOT FOR SALE</b> and is provided for educational and personal use only.</p>
