@@ -5,7 +5,7 @@ RUN apt-get update && \
     apt-get install -y ffmpeg imagemagick webp && \
     rm -rf /var/lib/apt/lists/*
 
-# Set working directory (fix here 👇)
+# Set working directory
 WORKDIR /app
 
 # Copy package.json and install dependencies
@@ -18,5 +18,5 @@ COPY . .
 # Expose port
 EXPOSE 5000
 
-# Start the app
-CMD ["npm", "start"]
+# Start the app using pm2 (Docker ke liye)
+CMD ["pm2-runtime", "start", "npm", "--", "start"]
