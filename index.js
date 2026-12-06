@@ -1,47 +1,70 @@
-// index.js - Final Fixed Version for Heroku
+// index.js - Final Working Code for Heroku (Website + Bot + Commands)
 import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
 import pino from 'pino';
-import http from 'http'; // ہیروکو کے پورٹ کے لیے
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import yts from 'yt-search';
+import ytdl from '@distube/ytdl-core';
 import config from './config.js';
+import { sms } from './lib/handler.js';
+import { addConnectionFunctions } from './lib/connection.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const PORT = process.env.PORT || 3000;
 const BOT_NAME = 'SHAZI-XMD';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029Vb5tqOg11ulWou7nCZ0O';
 
-// ہیروکو کو خوش رکھنے کے لیے ایک سادہ سرور
-http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('SHAZI-XMD is running!\n');
-}).listen(PORT, '0.0.0.0', () => {
-    console.log(`Server is listening on port ${PORT}`);
+const app = express();
+let sock = null; // Global connection variable
+
+// ==========================================
+// 1. WEB SERVER (Website aur Pairing Code ke liye)
+// ==========================================
+app.get('/', (req, res) => {
+    // Yeh aapki main.html file ko load karega
+    res.sendFile(path.join(__dirname, 'main.html'));
 });
 
+app.get('/code', async (req, res) => {
+    const number = req.query.number;
+    if (!number) return res.json({ code: 'Number required' });
+    if (!sock) return res.json({ code: 'Bot is starting, please wait...' });
+
+    try {
+        let code = await sock.requestPairingCode(number);
+        code = code?.match(/.{1,4}/g)?.join("-") || code;
+        res.json({ code: code });
+    } catch (err) {
+        console.log("Pair Code Error:", err);
+        res.json({ code: 'Failed to generate code' });
+    }
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Website is running on port ${PORT}`);
+});
+
+// ==========================================
+// 2. WHATSAPP BOT CONNECTION
+// ==========================================
 async function startBot() {
     const { state, saveCreds } = await useMultiFileAuthState('session');
     
-    const conn = makeWASocket({
+    sock = makeWASocket({
         logger: pino({ level: 'silent' }),
         printQRInTerminal: false,
         auth: state,
         browser: ["Ubuntu", "Chrome", "20.0.04"]
     });
 
-    if (!conn.authState.creds.registered) {
-        const phoneNumber = config.OWNER_NUMBER;
-        setTimeout(async () => {
-            try {
-                let code = await conn.requestPairingCode(phoneNumber);
-                code = code?.match(/.{1,4}/g)?.join("-") || code;
-                console.log(`\n🔑 ${BOT_NAME} PAIRING CODE: ${code}\n`);
-            } catch (err) {
-                console.log("Pair Code Error:", err);
-            }
-        }, 3000);
-    }
+    await addConnectionFunctions(sock);
 
-    conn.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', saveCreds);
 
-    conn.ev.on('connection.update', (update) => {
+    sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect } = update;
         if (connection === 'close') {
             const shouldReconnect = (lastDisconnect?.error)?.output?.statusCode !== DisconnectReason.loggedOut;
@@ -51,13 +74,71 @@ async function startBot() {
         }
     });
 
-    // یہاں آپ کے .play اور .vv کے کمانڈز آئیں گے...
-    conn.ev.on('messages.upsert', async (m) => {
-        // آپ کا موجودہ میسج ہینڈلر
+    // ==========================================
+    // 3. MESSAGE HANDLER (.play, .vv)
+    // ==========================================
+    sock.ev.on('messages.upsert', async (m) => {
+        try {
+            const msg = m.messages[0];
+            if (!msg.message) return;
+
+            const mSms = sms(sock, msg, state);
+            const text = (mSms.body || '').toLowerCase();
+            const prefix = config.PREFIX || '.';
+
+            if (!text.startsWith(prefix)) return;
+
+            const command = text.slice(prefix.length).trim().split(/ +/).shift();
+            const args = text.slice(prefix.length).trim().split(/ +/).slice(1);
+            const q = args.join(' ');
+
+            if (command === 'play' || command === 'song') {
+                if (!q) return mSms.reply(`*Please provide a song name!*\nExample: ${prefix}play shape of you`);
+                
+                mSms.reply('🔍 *Searching...*');
+                try {
+                    const search = await yts(q);
+                    const video = search.videos[0];
+                    if (!video) return mSms.reply('❌ *Song not found!*');
+
+                    const caption = `*🎵 Title:* ${video.title}\n*⏱️ Duration:* ${video.timestamp}\n\n*Powered by ${BOT_NAME}*\n\n*🔗 Join Channel:* ${CHANNEL_LINK}`;
+                    
+                    await sock.sendMessage(mSms.chat, { image: { url: video.thumbnail }, caption: caption }, { quoted: mSms });
+                    
+                    const stream = await ytdl(video.url, { filter: 'audioonly', quality: 'highestaudio' });
+                    await sock.sendMessage(mSms.chat, { audio: stream, mimetype: 'audio/mp4', fileName: `${video.title}.mp3` }, { quoted: mSms });
+
+                } catch (e) {
+                    mSms.reply('❌ Error downloading song.');
+                }
+            }
+
+            if (command === 'vv') {
+                const quoted = mSms.quoted ? mSms.quoted : mSms;
+                const mtype = quoted.mtype || Object.keys(quoted.message)[0];
+                
+                if (!/imageMessage|videoMessage/.test(mtype)) {
+                    return mSms.reply(`*Please reply to a View Once image or video!*`);
+                }
+
+                try {
+                    const buffer = await quoted.download();
+                    const caption = `*Here is your media!*\n\n*Powered by ${BOT_NAME}*\n\n*🔗 Join Channel:* ${CHANNEL_LINK}`;
+                    
+                    if (mtype === 'imageMessage') {
+                        await sock.sendMessage(mSms.chat, { image: buffer, caption: caption }, { quoted: mSms });
+                    } else if (mtype === 'videoMessage') {
+                        await sock.sendMessage(mSms.chat, { video: buffer, caption: caption }, { quoted: mSms });
+                    }
+                } catch (e) {
+                    mSms.reply('❌ Failed to open View Once media.');
+                }
+            }
+
+        } catch (err) {
+            console.error("Message Error:", err);
+        }
     });
 }
 
-startBot().catch(err => {
-    console.error('CRITICAL ERROR:', err);
-    process.exit(1); // تاکہ ہیروکو کو پتہ چلے کہ کریش ہوا ہے
-});
+startBot();
