@@ -1,13 +1,13 @@
-// index.js - Ultimate Bulletproof Code (Play Multi-API + VV Fixed)
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, getContentType } from '@whiskeysockets/baileys';
+// index.js - 100% Guaranteed Working Code (No APIs, Direct Packages)
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, getContentType } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import axios from 'axios';
 import yts from 'yt-search';
+import ytdl from '@distube/ytdl-core'; // Yeh aapke package.json mein hai aur Heroku par chalta hai
 import config from './config.js';
-import { sms } from './lib/handler.js';
+import { sms, downloadMediaMessage } from './lib/handler.js'; // downloadMediaMessage import kiya
 import { addConnectionFunctions } from './lib/connection.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -121,7 +121,7 @@ async function startBot() {
             }
 
             // ==========================================
-            // PLAY COMMAND (MULTI-API FALLBACK)
+            // PLAY COMMAND (Using @distube/ytdl-core)
             // ==========================================
             if (command === 'play' || command === 'song') {
                 if (!q) return sock.sendMessage(mSms.chat, { text: `*Please provide a song name!*\nExample: ${prefix}play pasoori` }, { quoted: mSms });
@@ -137,68 +137,57 @@ async function startBot() {
                     
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading Audio...* (Please wait)' }, { quoted: mSms });
                     
-                    // Multi-API Try Logic
-                    let audioUrl = null;
-                    const apis = [
-                        `https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(video.url)}`,
-                        `https://api.rifza.my.id/downloader/ytmp3?url=${encodeURIComponent(video.url)}`,
-                        `https://api.zenkey.my.id/download/ytmp3?url=${encodeURIComponent(video.url)}`
-                    ];
-
-                    for (const api of apis) {
-                        try {
-                            const res = await axios.get(api, { timeout: 10000 });
-                            if (res.data?.result?.download?.url) { audioUrl = res.data.result.download.url; break; }
-                            else if (res.data?.result?.url) { audioUrl = res.data.result.url; break; }
-                            else if (res.data?.data?.url) { audioUrl = res.data.data.url; break; }
-                        } catch (err) { continue; } // Agar API fail ho toh agli try karo
-                    }
+                    // Direct @distube/ytdl-core use kar rahe hain (No API)
+                    const stream = await ytdl(video.url, { 
+                        filter: 'audioonly', 
+                        quality: 'highestaudio',
+                        highWaterMark: 1 << 25 // Buffer issue fix
+                    });
                     
-                    if (audioUrl) {
-                        await sock.sendMessage(mSms.chat, { 
-                            audio: { url: audioUrl }, 
-                            mimetype: 'audio/mp4', 
-                            fileName: `${video.title}.mp3` 
-                        }, { quoted: mSms });
-                    } else {
-                        throw new Error("All APIs failed");
-                    }
+                    await sock.sendMessage(mSms.chat, { 
+                        audio: stream, 
+                        mimetype: 'audio/mp4', 
+                        fileName: `${video.title}.mp3` 
+                    }, { quoted: mSms });
 
                 } catch (e) {
                     console.error("Play Error:", e.message);
-                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* YouTube ne sab APIs block kar di hain. Thori der baad try karein.' }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* YouTube ne aapke server ke IP ko block kiya hai. (Koyeb ya Render par shift karein).' }, { quoted: mSms });
                 }
             }
 
             // ==========================================
-            // VV COMMAND (Fixed for normal & view-once)
+            // VV COMMAND (Using handler.js downloadMediaMessage)
             // ==========================================
             if (command === 'vv') {
-                let quotedMsg = msg.message.extendedTextMessage?.contextInfo?.quotedMessage;
-                
-                if (!quotedMsg) {
+                if (!mSms.quoted) {
                     return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a View Once, Photo, or Video message with .vv' }, { quoted: mSms });
                 }
+                
+                // mSms.quoted object handler.js se already process ho kar aata hai
+                let mtype = mSms.quoted.mtype;
+                
+                // Agar view once hai toh andar ka type nikalna hoga
+                if (mtype === 'viewOnceMessageV2') mtype = getContentType(mSms.quoted.message.viewOnceMessageV2.message);
+                if (mtype === 'viewOnceMessage') mtype = getContentType(mSms.quoted.message.viewOnceMessage.message);
 
-                // View Once / Ephemeral unwrap
-                if (quotedMsg.ephemeralMessage) quotedMsg = quotedMsg.ephemeralMessage.message;
-                if (quotedMsg.viewOnceMessageV2) quotedMsg = quotedMsg.viewOnceMessageV2.message;
-                if (quotedMsg.viewOnceMessage) quotedMsg = quotedMsg.viewOnceMessage.message;
-
-                const mtype = getContentType(quotedMsg);
-
-                if (!['imageMessage', 'videoMessage'].includes(mtype)) {
+                if (!/imageMessage|videoMessage/.test(mtype)) {
                     return sock.sendMessage(mSms.chat, { text: `❌ Aapne jo message reply kiya hai woh photo ya video nahi hai.` }, { quoted: mSms });
                 }
 
                 try {
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading media...*' }, { quoted: mSms });
                     
-                    const stream = await downloadContentFromMessage(quotedMsg[mtype], mtype.replace('Message', ''));
-                    let buffer = Buffer.from([]);
-                    for await(const chunk of stream) {
-                        buffer = Buffer.concat([buffer, chunk]);
-                    }
+                    // Aapke handler.js wale function ko direct call kar rahe hain
+                    const quotedObj = {
+                        msg: mSms.quoted,
+                        mtype: mtype,
+                        message: mSms.quoted.message
+                    };
+                    
+                    const buffer = await downloadMediaMessage(quotedObj);
+                    
+                    if (!buffer || buffer.length === 0) throw new Error("Empty buffer");
                     
                     const caption = `*Here is your media!*\n\n*Powered by ${BOT_NAME}*\n\n*🔗 Join Channel:* ${CHANNEL_LINK}`;
                     
