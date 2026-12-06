@@ -1,11 +1,11 @@
-// index.js - Final 100% Working Code (API Play + Direct VV)
+// index.js - Final Working Code (Play API + VV Fixed)
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, getContentType } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import axios from 'axios';
 import yts from 'yt-search';
+import yt from '@denzy-official/youtube_scraper'; // Naya package import
 import config from './config.js';
 import { sms } from './lib/handler.js';
 import { addConnectionFunctions } from './lib/connection.js';
@@ -121,7 +121,7 @@ async function startBot() {
             }
 
             // ==========================================
-            // PLAY COMMAND (Using API to bypass YouTube block)
+            // PLAY COMMAND (Using local scraper package)
             // ==========================================
             if (command === 'play' || command === 'song') {
                 if (!q) return sock.sendMessage(mSms.chat, { text: `*Please provide a song name!*\nExample: ${prefix}play najaa` }, { quoted: mSms });
@@ -137,45 +137,41 @@ async function startBot() {
                     
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading Audio...* (Please wait)' }, { quoted: mSms });
                     
-                    // Public API use kar rahe hain taake Heroku block na kare
-                    const apiUrl = `https://api.nexoracle.com/downloader/ytmp3?apikey=free&url=${encodeURIComponent(video.url)}`;
-                    const response = await axios.get(apiUrl);
+                    // Naya package use kar rahe hain jo Heroku par kaam karta hai
+                    const result = await yt.ytmp3(video.url);
                     
-                    if (response.data && response.data.result && response.data.result.url) {
-                        const audioUrl = response.data.result.url;
+                    if (result.status && result.download && result.download.url) {
                         await sock.sendMessage(mSms.chat, { 
-                            audio: { url: audioUrl }, 
+                            audio: { url: result.download.url }, 
                             mimetype: 'audio/mp4', 
                             fileName: `${video.title}.mp3` 
                         }, { quoted: mSms });
                     } else {
-                        throw new Error("API failed to return URL");
+                        throw new Error("Download URL not found");
                     }
 
                 } catch (e) {
                     console.error("Play Error:", e.message);
-                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* Gaana download nahi ho saka. YouTube ki blocking ki wajah se API fail ho gayi hai.' }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* Gaana download nahi ho saka. Shayad YouTube ne block kiya hai.' }, { quoted: mSms });
                 }
             }
 
             // ==========================================
-            // VV COMMAND (Direct Download Bypass)
+            // VV COMMAND (Handles Normal & View Once Media)
             // ==========================================
             if (command === 'vv') {
                 if (!mSms.quoted) return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a View Once, Photo, or Video message with .vv' }, { quoted: mSms });
                 
-                const quotedMsg = msg.message.extendedTextMessage.contextInfo.quotedMessage;
-                if (!quotedMsg) return sock.sendMessage(mSms.chat, { text: '❌ Quoted message nahi mila.' }, { quoted: mSms });
-
+                let quotedMsg = mSms.quoted.message;
                 let mtype = getContentType(quotedMsg);
                 
-                // Agar View Once message hai
+                // View Once unwrap logic
                 if (mtype === 'viewOnceMessageV2') {
-                    mtype = getContentType(quotedMsg.viewOnceMessageV2.message);
                     quotedMsg = quotedMsg.viewOnceMessageV2.message;
+                    mtype = getContentType(quotedMsg);
                 } else if (mtype === 'viewOnceMessage') {
-                    mtype = getContentType(quotedMsg.viewOnceMessage.message);
                     quotedMsg = quotedMsg.viewOnceMessage.message;
+                    mtype = getContentType(quotedMsg);
                 }
 
                 if (!/imageMessage|videoMessage/.test(mtype)) {
