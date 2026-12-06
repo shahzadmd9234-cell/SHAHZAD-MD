@@ -1,4 +1,4 @@
-// index.js - Final Working Code for Heroku (Website + Bot + Commands)
+// index.js - Final Working Code with Channel Button in Menu
 import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
@@ -18,13 +18,12 @@ const BOT_NAME = 'SHAZI-XMD';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029Vb5tqOg11ulWou7nCZ0O';
 
 const app = express();
-let sock = null; // Global connection variable
+let sock = null;
 
 // ==========================================
-// 1. WEB SERVER (Website aur Pairing Code ke liye)
+// 1. WEB SERVER (Website aur Pairing Code)
 // ==========================================
 app.get('/', (req, res) => {
-    // Yeh aapki main.html file ko load karega
     res.sendFile(path.join(__dirname, 'lib', 'main.html'));
 });
 
@@ -75,7 +74,7 @@ async function startBot() {
     });
 
     // ==========================================
-    // 3. MESSAGE HANDLER (.play, .vv)
+    // 3. MESSAGE HANDLER & COMMANDS
     // ==========================================
     sock.ev.on('messages.upsert', async (m) => {
         try {
@@ -92,6 +91,39 @@ async function startBot() {
             const args = text.slice(prefix.length).trim().split(/ +/).slice(1);
             const q = args.join(' ');
 
+            // ==========================================
+            // 🚀 MENU COMMAND (With Channel Link)
+            // ==========================================
+            if (command === 'menu') {
+                const menuText = `*╭────⬡ ${BOT_NAME} ⬡────*\n\n` +
+                                 `*╰▢ 👤 Owner:* ${config.OWNER_NAME}\n` +
+                                 `*╰▢ 🚀 Mode:* ${config.MODE}\n` +
+                                 `*╰▢ 🔑 Prefix:* ${prefix}\n\n` +
+                                 `*📌 AVAILABLE COMMANDS:*\n` +
+                                 `*├▢ ${prefix}play [song name]*\n` +
+                                 `*├▢ ${prefix}vv [reply to view-once]*\n` +
+                                 `*╰▢ ${prefix}menu*\n\n` +
+                                 `*🔗 Join Channel:* ${CHANNEL_LINK}`;
+                
+                // Yeh contextInfo add karne se aapka channel message ke sath chipak jata hai
+                await sock.sendMessage(mSms.chat, { 
+                    image: { url: config.BOT_IMAGE }, 
+                    caption: menuText,
+                    contextInfo: {
+                        forwardingScore: 999,
+                        isForwarded: true,
+                        forwardedNewsletterMessageInfo: {
+                            newsletterJid: config.NEWSLETTER_JID,
+                            newsletterName: config.NEWSLETTER_NAME || 'SHAHZAD MD',
+                            serverMessageId: 143
+                        }
+                    }
+                }, { quoted: mSms });
+            }
+
+            // ==========================================
+            // PLAY COMMAND
+            // ==========================================
             if (command === 'play' || command === 'song') {
                 if (!q) return mSms.reply(`*Please provide a song name!*\nExample: ${prefix}play shape of you`);
                 
@@ -113,6 +145,9 @@ async function startBot() {
                 }
             }
 
+            // ==========================================
+            // VV COMMAND (View Once)
+            // ==========================================
             if (command === 'vv') {
                 const quoted = mSms.quoted ? mSms.quoted : mSms;
                 const mtype = quoted.mtype || Object.keys(quoted.message)[0];
