@@ -1,5 +1,5 @@
-// index.js - FINAL FIX (Using Bot's Native Downloader & Working API)
-import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
+// index.js - Final Stable Version for Heroku
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, getContentType } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
 import path from 'path';
@@ -13,7 +13,8 @@ import { addConnectionFunctions } from './lib/connection.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = process.env.PORT || 3000;
+// Heroku port dynamically assign karta hai
+const PORT = process.env.PORT || 3000; 
 const BOT_NAME = 'SHAZI-XMD';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029Vb5tqOg11ulWou7nCZ0O';
 
@@ -21,7 +22,7 @@ const app = express();
 let sock = null;
 
 // ==========================================
-// 1. WEB SERVER (Website aur Pairing Code)
+// 1. WEB SERVER
 // ==========================================
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'lib', 'main.html'));
@@ -91,19 +92,17 @@ async function startBot() {
             const args = text.slice(prefix.length).trim().split(/ +/).slice(1);
             const q = args.join(' ');
 
-            // ==========================================
-            // MENU COMMAND
-            // ==========================================
+            // MENU
             if (command === 'menu') {
                 const menuText = `*╭────⬡ ${BOT_NAME} ⬡────*\n\n` +
                                  `*╰▢ 👤 Owner:* ${config.OWNER_NAME}\n` +
                                  `*╰▢ 🚀 Mode:* ${config.MODE}\n` +
                                  `*╰▢ 🔑 Prefix:* ${prefix}\n\n` +
-                                 `*📌 AVAILABLE COMMANDS:*\n` +
-                                 `*├▢ ${prefix}play [song name]*\n` +
-                                 `*├▢ ${prefix}vv [reply to view-once]*\n` +
+                                 `*📌 COMMANDS:*\n` +
+                                 `*├▢ ${prefix}play [song]*\n` +
+                                 `*├▢ ${prefix}vv [media]*\n` +
                                  `*╰▢ ${prefix}menu*\n\n` +
-                                 `*🔗 Join Channel:* ${CHANNEL_LINK}`;
+                                 `*🔗 Channel:* ${CHANNEL_LINK}`;
                 
                 await sock.sendMessage(mSms.chat, { 
                     image: { url: config.BOT_IMAGE }, 
@@ -120,9 +119,7 @@ async function startBot() {
                 }, { quoted: mSms });
             }
 
-            // ==========================================
-            // PLAY COMMAND (Working API for Heroku)
-            // ==========================================
+            // PLAY (API)
             if (command === 'play' || command === 'song') {
                 if (!q) return sock.sendMessage(mSms.chat, { text: `*Please provide a song name!*` }, { quoted: mSms });
                 
@@ -149,38 +146,48 @@ async function startBot() {
                     } else {
                         throw new Error("API failed");
                     }
-
                 } catch (e) {
                     console.error("Play Error:", e.message);
                     await sock.sendMessage(mSms.chat, { text: '❌ *Error:* Gaana download nahi ho saka. YouTube ne block kiya hai.' }, { quoted: mSms });
                 }
             }
 
-            // ==========================================
-            // VV COMMAND (Using mSms.quoted.download)
-            // ==========================================
+            // VV (Using downloadContentFromMessage)
             if (command === 'vv') {
-                if (!mSms.quoted) {
-                    return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a Photo or View-Once.' }, { quoted: mSms });
+                let quotedMsg = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+                if (!quotedMsg) return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a Photo or View-Once.' }, { quoted: mSms });
+
+                let mtype = getContentType(quotedMsg);
+                let mediaMsg = quotedMsg[mtype];
+
+                if (mtype === 'viewOnceMessageV2') {
+                    mediaMsg = quotedMsg.viewOnceMessageV2.message;
+                    mtype = getContentType(mediaMsg);
+                    mediaMsg = mediaMsg[mtype];
+                } else if (mtype === 'viewOnceMessage') {
+                    mediaMsg = quotedMsg.viewOnceMessage.message;
+                    mtype = getContentType(mediaMsg);
+                    mediaMsg = mediaMsg[mtype];
                 }
-                
+
+                if (!['imageMessage', 'videoMessage'].includes(mtype)) {
+                    return sock.sendMessage(mSms.chat, { text: `❌ Yeh photo ya video nahi hai.` }, { quoted: mSms });
+                }
+
                 try {
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading media...*' }, { quoted: mSms });
                     
-                    // Aapke handler.js wale downloader ko use kar rahe hain
-                    const buffer = await mSms.quoted.download();
+                    const stream = await downloadContentFromMessage(mediaMsg, mtype.replace('Message', ''));
+                    let buffer = Buffer.from([]);
+                    for await (const chunk of stream) {
+                        buffer = Buffer.concat([buffer, chunk]);
+                    }
                     
-                    if (!buffer || buffer.length === 0) throw new Error("Empty buffer");
-                    
-                    const mtype = mSms.quoted.mtype;
                     const caption = `*Here is your media!*\n\n*Powered by ${BOT_NAME}*`;
-                    
                     if (mtype === 'imageMessage') {
                         await sock.sendMessage(mSms.chat, { image: buffer, caption: caption }, { quoted: mSms });
-                    } else if (mtype === 'videoMessage') {
-                        await sock.sendMessage(mSms.chat, { video: buffer, caption: caption }, { quoted: mSms });
                     } else {
-                        await sock.sendMessage(mSms.chat, { text: `❌ Unsupported type: ${mtype}` }, { quoted: mSms });
+                        await sock.sendMessage(mSms.chat, { video: buffer, caption: caption }, { quoted: mSms });
                     }
                 } catch (e) {
                     console.error("VV Error:", e.message);
@@ -194,4 +201,8 @@ async function startBot() {
     });
 }
 
-startBot();x.js
+// Global error handling for bot startup
+startBot().catch(err => {
+    console.error("CRITICAL STARTUP ERROR:", err);
+    process.exit(1); // Heroku ko batayein ke app crash ho gaya hai
+});
