@@ -1,5 +1,5 @@
-// index.js - ABSOLUTE FINAL FIX (Direct URL VV + Cobalt API Play)
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, getContentType } from '@whiskeysockets/baileys';
+// index.js - FINAL FIX (Using Bot's Native Downloader & Working API)
+import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
 import path from 'path';
@@ -121,7 +121,7 @@ async function startBot() {
             }
 
             // ==========================================
-            // PLAY COMMAND (Cobalt API - Bypasses IP Block)
+            // PLAY COMMAND (Working API for Heroku)
             // ==========================================
             if (command === 'play' || command === 'song') {
                 if (!q) return sock.sendMessage(mSms.chat, { text: `*Please provide a song name!*` }, { quoted: mSms });
@@ -137,20 +137,12 @@ async function startBot() {
                     
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading Audio...*' }, { quoted: mSms });
                     
-                    // Cobalt API (Sab se reliable)
-                    const res = await axios.post('https://api.cobalt.tools/api/json', {
-                        url: video.url,
-                        isAudioOnly: true
-                    }, {
-                        headers: {
-                            'Accept': 'application/json',
-                            'Content-Type': 'application/json'
-                        }
-                    });
-
-                    if (res.data && res.data.url) {
+                    const apiUrl = `https://api.zenkey.my.id/download/ytmp3?url=${encodeURIComponent(video.url)}`;
+                    const response = await axios.get(apiUrl);
+                    
+                    if (response.data && response.data.result && response.data.result.url) {
                         await sock.sendMessage(mSms.chat, { 
-                            audio: { url: res.data.url }, 
+                            audio: { url: response.data.result.url }, 
                             mimetype: 'audio/mp4', 
                             fileName: `${video.title}.mp3` 
                         }, { quoted: mSms });
@@ -160,54 +152,35 @@ async function startBot() {
 
                 } catch (e) {
                     console.error("Play Error:", e.message);
-                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* Gaana download nahi ho saka. Heroku ka IP block hai.' }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* Gaana download nahi ho saka. YouTube ne block kiya hai.' }, { quoted: mSms });
                 }
             }
 
             // ==========================================
-            // VV COMMAND (Direct URL Method - No Decryption Bug)
+            // VV COMMAND (Using mSms.quoted.download)
             // ==========================================
             if (command === 'vv') {
-                let quotedMsg = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+                if (!mSms.quoted) {
+                    return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a Photo or View-Once.' }, { quoted: mSms });
+                }
                 
-                if (!quotedMsg) {
-                    return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a View Once, Photo, or Video.' }, { quoted: mSms });
-                }
-
-                let mtype = getContentType(quotedMsg);
-                let innerMsg = quotedMsg[mtype];
-
-                // View Once unwrap
-                if (mtype === 'viewOnceMessageV2') {
-                    innerMsg = quotedMsg.viewOnceMessageV2.message;
-                    mtype = getContentType(innerMsg);
-                    innerMsg = innerMsg[mtype];
-                } else if (mtype === 'viewOnceMessage') {
-                    innerMsg = quotedMsg.viewOnceMessage.message;
-                    mtype = getContentType(innerMsg);
-                    innerMsg = innerMsg[mtype];
-                }
-
-                if (mtype !== 'imageMessage' && mtype !== 'videoMessage') {
-                    return sock.sendMessage(mSms.chat, { text: `❌ Yeh photo ya video nahi hai.` }, { quoted: mSms });
-                }
-
                 try {
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading media...*' }, { quoted: mSms });
                     
-                    // DIRECT URL DOWNLOAD (No decrypt bug)
-                    const mediaUrl = innerMsg.url;
-                    if (!mediaUrl) throw new Error("URL not found");
-
-                    const response = await axios.get(mediaUrl, { responseType: 'arraybuffer' });
-                    const buffer = Buffer.from(response.data);
+                    // Aapke handler.js wale downloader ko use kar rahe hain
+                    const buffer = await mSms.quoted.download();
                     
+                    if (!buffer || buffer.length === 0) throw new Error("Empty buffer");
+                    
+                    const mtype = mSms.quoted.mtype;
                     const caption = `*Here is your media!*\n\n*Powered by ${BOT_NAME}*`;
                     
                     if (mtype === 'imageMessage') {
                         await sock.sendMessage(mSms.chat, { image: buffer, caption: caption }, { quoted: mSms });
                     } else if (mtype === 'videoMessage') {
                         await sock.sendMessage(mSms.chat, { video: buffer, caption: caption }, { quoted: mSms });
+                    } else {
+                        await sock.sendMessage(mSms.chat, { text: `❌ Unsupported type: ${mtype}` }, { quoted: mSms });
                     }
                 } catch (e) {
                     console.error("VV Error:", e.message);
@@ -221,4 +194,4 @@ async function startBot() {
     });
 }
 
-startBot();
+startBot();x.js
