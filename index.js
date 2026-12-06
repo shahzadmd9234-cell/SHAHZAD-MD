@@ -1,4 +1,4 @@
-// index.js - Ultimate Fixed Version (Play API + VV Fix)
+// index.js - Ultimate Bulletproof Code (Play Multi-API + VV Fixed)
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, getContentType } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
@@ -121,10 +121,10 @@ async function startBot() {
             }
 
             // ==========================================
-            // PLAY COMMAND (Using highly reliable API)
+            // PLAY COMMAND (MULTI-API FALLBACK)
             // ==========================================
             if (command === 'play' || command === 'song') {
-                if (!q) return sock.sendMessage(mSms.chat, { text: `*Please provide a song name!*\nExample: ${prefix}play najaa` }, { quoted: mSms });
+                if (!q) return sock.sendMessage(mSms.chat, { text: `*Please provide a song name!*\nExample: ${prefix}play pasoori` }, { quoted: mSms });
                 
                 await sock.sendMessage(mSms.chat, { text: '🔍 *Searching...*' }, { quoted: mSms });
                 try {
@@ -137,59 +137,64 @@ async function startBot() {
                     
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading Audio...* (Please wait)' }, { quoted: mSms });
                     
-                    // Nayi API call
-                    const apiUrl = `https://api.zenkey.my.id/download/ytmp3?apikey=zenkey&url=${encodeURIComponent(video.url)}`;
-                    const response = await axios.get(apiUrl);
+                    // Multi-API Try Logic
+                    let audioUrl = null;
+                    const apis = [
+                        `https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(video.url)}`,
+                        `https://api.rifza.my.id/downloader/ytmp3?url=${encodeURIComponent(video.url)}`,
+                        `https://api.zenkey.my.id/download/ytmp3?url=${encodeURIComponent(video.url)}`
+                    ];
+
+                    for (const api of apis) {
+                        try {
+                            const res = await axios.get(api, { timeout: 10000 });
+                            if (res.data?.result?.download?.url) { audioUrl = res.data.result.download.url; break; }
+                            else if (res.data?.result?.url) { audioUrl = res.data.result.url; break; }
+                            else if (res.data?.data?.url) { audioUrl = res.data.data.url; break; }
+                        } catch (err) { continue; } // Agar API fail ho toh agli try karo
+                    }
                     
-                    if (response.data && response.data.result && response.data.result.url) {
-                        const audioUrl = response.data.result.url;
+                    if (audioUrl) {
                         await sock.sendMessage(mSms.chat, { 
                             audio: { url: audioUrl }, 
                             mimetype: 'audio/mp4', 
                             fileName: `${video.title}.mp3` 
                         }, { quoted: mSms });
                     } else {
-                        throw new Error("API failed to return URL");
+                        throw new Error("All APIs failed");
                     }
 
                 } catch (e) {
                     console.error("Play Error:", e.message);
-                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* YouTube ne is gaane ko block kar diya hai. Dusra gaana try karein.' }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* YouTube ne sab APIs block kar di hain. Thori der baad try karein.' }, { quoted: mSms });
                 }
             }
 
             // ==========================================
-            // VV COMMAND (Handles Normal & View Once perfectly)
+            // VV COMMAND (Fixed for normal & view-once)
             // ==========================================
             if (command === 'vv') {
-                if (!msg.message.extendedTextMessage?.contextInfo?.quotedMessage) {
+                let quotedMsg = msg.message.extendedTextMessage?.contextInfo?.quotedMessage;
+                
+                if (!quotedMsg) {
                     return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a View Once, Photo, or Video message with .vv' }, { quoted: mSms });
                 }
-                
-                // Direct quoted message nikal rahe hain
-                let quotedMsg = msg.message.extendedTextMessage.contextInfo.quotedMessage;
-                let mtype = getContentType(quotedMsg);
-                let mediaObj = quotedMsg[mtype];
 
-                // View Once handle karne ka logic
-                if (mtype === 'viewOnceMessageV2') {
-                    quotedMsg = quotedMsg.viewOnceMessageV2.message;
-                    mtype = getContentType(quotedMsg);
-                    mediaObj = quotedMsg[mtype];
-                } else if (mtype === 'viewOnceMessage') {
-                    quotedMsg = quotedMsg.viewOnceMessage.message;
-                    mtype = getContentType(quotedMsg);
-                    mediaObj = quotedMsg[mtype];
-                }
+                // View Once / Ephemeral unwrap
+                if (quotedMsg.ephemeralMessage) quotedMsg = quotedMsg.ephemeralMessage.message;
+                if (quotedMsg.viewOnceMessageV2) quotedMsg = quotedMsg.viewOnceMessageV2.message;
+                if (quotedMsg.viewOnceMessage) quotedMsg = quotedMsg.viewOnceMessage.message;
 
-                if (!/imageMessage|videoMessage/.test(mtype)) {
+                const mtype = getContentType(quotedMsg);
+
+                if (!['imageMessage', 'videoMessage'].includes(mtype)) {
                     return sock.sendMessage(mSms.chat, { text: `❌ Aapne jo message reply kiya hai woh photo ya video nahi hai.` }, { quoted: mSms });
                 }
 
                 try {
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading media...*' }, { quoted: mSms });
                     
-                    const stream = await downloadContentFromMessage(mediaObj, mtype.replace('Message', ''));
+                    const stream = await downloadContentFromMessage(quotedMsg[mtype], mtype.replace('Message', ''));
                     let buffer = Buffer.from([]);
                     for await(const chunk of stream) {
                         buffer = Buffer.concat([buffer, chunk]);
