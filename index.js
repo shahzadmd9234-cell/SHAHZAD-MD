@@ -1,11 +1,11 @@
-// index.js - Final Working Code (Play API + VV Fixed)
+// index.js - Ultimate Fixed Version (Play API + VV Fix)
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, getContentType } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import axios from 'axios';
 import yts from 'yt-search';
-import yt from '@denzy-official/youtube_scraper'; // Naya package import
 import config from './config.js';
 import { sms } from './lib/handler.js';
 import { addConnectionFunctions } from './lib/connection.js';
@@ -121,7 +121,7 @@ async function startBot() {
             }
 
             // ==========================================
-            // PLAY COMMAND (Using local scraper package)
+            // PLAY COMMAND (Using highly reliable API)
             // ==========================================
             if (command === 'play' || command === 'song') {
                 if (!q) return sock.sendMessage(mSms.chat, { text: `*Please provide a song name!*\nExample: ${prefix}play najaa` }, { quoted: mSms });
@@ -137,41 +137,49 @@ async function startBot() {
                     
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading Audio...* (Please wait)' }, { quoted: mSms });
                     
-                    // Naya package use kar rahe hain jo Heroku par kaam karta hai
-                    const result = await yt.ytmp3(video.url);
+                    // Nayi API call
+                    const apiUrl = `https://api.zenkey.my.id/download/ytmp3?apikey=zenkey&url=${encodeURIComponent(video.url)}`;
+                    const response = await axios.get(apiUrl);
                     
-                    if (result.status && result.download && result.download.url) {
+                    if (response.data && response.data.result && response.data.result.url) {
+                        const audioUrl = response.data.result.url;
                         await sock.sendMessage(mSms.chat, { 
-                            audio: { url: result.download.url }, 
+                            audio: { url: audioUrl }, 
                             mimetype: 'audio/mp4', 
                             fileName: `${video.title}.mp3` 
                         }, { quoted: mSms });
                     } else {
-                        throw new Error("Download URL not found");
+                        throw new Error("API failed to return URL");
                     }
 
                 } catch (e) {
                     console.error("Play Error:", e.message);
-                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* Gaana download nahi ho saka. Shayad YouTube ne block kiya hai.' }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '❌ *Error:* YouTube ne is gaane ko block kar diya hai. Dusra gaana try karein.' }, { quoted: mSms });
                 }
             }
 
             // ==========================================
-            // VV COMMAND (Handles Normal & View Once Media)
+            // VV COMMAND (Handles Normal & View Once perfectly)
             // ==========================================
             if (command === 'vv') {
-                if (!mSms.quoted) return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a View Once, Photo, or Video message with .vv' }, { quoted: mSms });
+                if (!msg.message.extendedTextMessage?.contextInfo?.quotedMessage) {
+                    return sock.sendMessage(mSms.chat, { text: '❌ Please reply to a View Once, Photo, or Video message with .vv' }, { quoted: mSms });
+                }
                 
-                let quotedMsg = mSms.quoted.message;
+                // Direct quoted message nikal rahe hain
+                let quotedMsg = msg.message.extendedTextMessage.contextInfo.quotedMessage;
                 let mtype = getContentType(quotedMsg);
-                
-                // View Once unwrap logic
+                let mediaObj = quotedMsg[mtype];
+
+                // View Once handle karne ka logic
                 if (mtype === 'viewOnceMessageV2') {
                     quotedMsg = quotedMsg.viewOnceMessageV2.message;
                     mtype = getContentType(quotedMsg);
+                    mediaObj = quotedMsg[mtype];
                 } else if (mtype === 'viewOnceMessage') {
                     quotedMsg = quotedMsg.viewOnceMessage.message;
                     mtype = getContentType(quotedMsg);
+                    mediaObj = quotedMsg[mtype];
                 }
 
                 if (!/imageMessage|videoMessage/.test(mtype)) {
@@ -181,7 +189,7 @@ async function startBot() {
                 try {
                     await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading media...*' }, { quoted: mSms });
                     
-                    const stream = await downloadContentFromMessage(quotedMsg[mtype], mtype.replace('Message', ''));
+                    const stream = await downloadContentFromMessage(mediaObj, mtype.replace('Message', ''));
                     let buffer = Buffer.from([]);
                     for await(const chunk of stream) {
                         buffer = Buffer.concat([buffer, chunk]);
