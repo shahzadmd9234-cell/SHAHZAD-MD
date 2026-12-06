@@ -1,4 +1,4 @@
-// index.js - Final Working Code with Channel Button in Menu
+// index.js - Final Working Code with Error Handling
 import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import express from 'express';
@@ -92,7 +92,7 @@ async function startBot() {
             const q = args.join(' ');
 
             // ==========================================
-            // 🚀 MENU COMMAND (With Channel Link)
+            // MENU COMMAND
             // ==========================================
             if (command === 'menu') {
                 const menuText = `*╭────⬡ ${BOT_NAME} ⬡────*\n\n` +
@@ -105,7 +105,6 @@ async function startBot() {
                                  `*╰▢ ${prefix}menu*\n\n` +
                                  `*🔗 Join Channel:* ${CHANNEL_LINK}`;
                 
-                // Yeh contextInfo add karne se aapka channel message ke sath chipak jata hai
                 await sock.sendMessage(mSms.chat, { 
                     image: { url: config.BOT_IMAGE }, 
                     caption: menuText,
@@ -122,7 +121,7 @@ async function startBot() {
             }
 
             // ==========================================
-            // PLAY COMMAND
+            // PLAY COMMAND (With Better Error Handling)
             // ==========================================
             if (command === 'play' || command === 'song') {
                 if (!q) return mSms.reply(`*Please provide a song name!*\nExample: ${prefix}play shape of you`);
@@ -137,27 +136,47 @@ async function startBot() {
                     
                     await sock.sendMessage(mSms.chat, { image: { url: video.thumbnail }, caption: caption }, { quoted: mSms });
                     
-                    const stream = await ytdl(video.url, { filter: 'audioonly', quality: 'highestaudio' });
-                    await sock.sendMessage(mSms.chat, { audio: stream, mimetype: 'audio/mp4', fileName: `${video.title}.mp3` }, { quoted: mSms });
+                    mSms.reply('⏳ *Downloading Audio...* (Please wait)');
+                    
+                    // YouTube blocking fix attempt
+                    try {
+                        const stream = await ytdl(video.url, { filter: 'audioonly', quality: 'highestaudio' });
+                        await sock.sendMessage(mSms.chat, { audio: stream, mimetype: 'audio/mp4', fileName: `${video.title}.mp3` }, { quoted: mSms });
+                    } catch (ytdlError) {
+                        console.error("ytdl Error:", ytdlError.message);
+                        mSms.reply('❌ *YouTube Error:* YouTube ne is gaane ko download karne se mana kar diya hai. (Heroku IP block). Dusra gaana try karein.');
+                    }
 
                 } catch (e) {
-                    mSms.reply('❌ Error downloading song.');
+                    console.error("Play Command Error:", e);
+                    mSms.reply('❌ Error searching song. Please try again.');
                 }
             }
 
             // ==========================================
-            // VV COMMAND (View Once)
+            // VV COMMAND (Fixed for View Once & Normal Media)
             // ==========================================
             if (command === 'vv') {
-                const quoted = mSms.quoted ? mSms.quoted : mSms;
-                const mtype = quoted.mtype || Object.keys(quoted.message)[0];
+                if (!mSms.quoted) return mSms.reply('❌ Please reply to a View Once, Photo, or Video message with .vv');
                 
+                const quoted = mSms.quoted;
+                let mtype = quoted.mtype;
+                
+                if (mtype === 'viewOnceMessageV2' || mtype === 'viewOnceMessage') {
+                    const inner = quoted.message;
+                    mtype = Object.keys(inner)[0];
+                }
+
                 if (!/imageMessage|videoMessage/.test(mtype)) {
-                    return mSms.reply(`*Please reply to a View Once image or video!*`);
+                    return mSms.reply(`❌ Aapne jo message reply kiya hai woh photo ya video nahi hai. (Type: ${mtype})`);
                 }
 
                 try {
+                    mSms.reply('⏳ *Downloading media...*');
                     const buffer = await quoted.download();
+                    
+                    if (!buffer) return mSms.reply('❌ Failed to download media. Buffer is empty.');
+                    
                     const caption = `*Here is your media!*\n\n*Powered by ${BOT_NAME}*\n\n*🔗 Join Channel:* ${CHANNEL_LINK}`;
                     
                     if (mtype === 'imageMessage') {
@@ -166,12 +185,13 @@ async function startBot() {
                         await sock.sendMessage(mSms.chat, { video: buffer, caption: caption }, { quoted: mSms });
                     }
                 } catch (e) {
-                    mSms.reply('❌ Failed to open View Once media.');
+                    console.error("VV Download Error:", e);
+                    mSms.reply(`❌ *Error:* ${e.message || 'Failed to open View Once media.'}`);
                 }
             }
 
         } catch (err) {
-            console.error("Message Error:", err);
+            console.error("Message Handler Error:", err);
         }
     });
 }
