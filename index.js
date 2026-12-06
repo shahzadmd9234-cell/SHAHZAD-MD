@@ -25,7 +25,7 @@ let sock = null; // Global connection variable
 // ==========================================
 app.get('/', (req, res) => {
     // Yeh aapki main.html file ko load karega
-    res.sendFile(path.join(__dirname, 'main.html'));
+    res.sendFile(path.join(__dirname, 'lib', 'main.html'));
 });
 
 app.get('/code', async (req, res) => {
