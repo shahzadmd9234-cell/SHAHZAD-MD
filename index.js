@@ -1,4 +1,3 @@
-
 // index.js - SHAZI-XMD
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, getContentType, normalizeMessageContent } from '@whiskeysockets/baileys';
 import ytdl from '@distube/ytdl-core';
@@ -18,6 +17,9 @@ const __dirname = path.dirname(__filename);
 const PORT = process.env.PORT || 3000;
 const BOT_NAME = 'SHAZI-XMD';
 const CHANNEL_LINK = 'https://whatsapp.com/channel/0029Vb5tqOg11ulWou7nCZ0O';
+
+// Empty store to prevent undefined errors in connection.js
+const store = {}; 
 
 // INTERNET ARCHIVE FALLBACK
 async function downloadAuthorizedArchiveAudio(query) {
@@ -215,7 +217,8 @@ async function startBot() {
         browser: ["Ubuntu", "Chrome", "20.0.04"]
     });
 
-    await addConnectionFunctions(sock);
+    // Yahan store pass kiya gaya hai
+    await addConnectionFunctions(sock, store);
 
     sock.ev.on('creds.update', saveCreds);
 
