@@ -217,7 +217,6 @@ async function startBot() {
         browser: ["Ubuntu", "Chrome", "20.0.04"]
     });
 
-    // Yahan store pass kiya gaya hai
     await addConnectionFunctions(sock, store);
 
     sock.ev.on('creds.update', saveCreds);
@@ -281,75 +280,48 @@ async function startBot() {
             // PLAY COMMAND
             if (command === 'play' || command === 'song') {
                 if (!q) {
-                    await sock.sendMessage(mSms.chat, {
-                        text: '*Please provide a song name!*'
-                    }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '*Please provide a song name!*' }, { quoted: mSms });
                 } else {
-                    await sock.sendMessage(mSms.chat, {
-                        text: '🔍 *Searching...*'
-                    }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '🔍 *Searching...*' }, { quoted: mSms });
 
                     try {
                         const search = await yts(q);
                         const video = search?.videos?.[0];
 
-                        if (!video?.url || !ytdl.validateURL(video.url)) {
-                            throw new Error('No playable YouTube result found.');
-                        }
-
-                        if (video.seconds && video.seconds > 15 * 60) {
-                            throw new Error('Song is longer than the 15-minute safety limit.');
-                        }
+                        if (!video?.url || !ytdl.validateURL(video.url)) throw new Error('No playable YouTube result found.');
+                        if (video.seconds && video.seconds > 15 * 60) throw new Error('Song is longer than 15 minutes.');
 
                         await sock.sendMessage(mSms.chat, {
                             image: { url: video.thumbnail },
                             caption: `*🎵 Title:* ${video.title}\n*⏱️ Duration:* ${video.timestamp}\n\n*Powered by ${BOT_NAME}*`
                         }, { quoted: mSms });
 
-                        await sock.sendMessage(mSms.chat, {
-                            text: '⏳ *Preparing audio...*'
-                        }, { quoted: mSms });
+                        await sock.sendMessage(mSms.chat, { text: '⏳ *Preparing audio...*' }, { quoted: mSms });
 
                         const info = await ytdl.getInfo(video.url);
-
                         const format = ytdl.chooseFormat(info.formats, {
                             quality: 'highestaudio',
                             filter: f => f.hasAudio && !f.hasVideo && f.container === 'mp4'
                         });
 
-                        if (!format || !format.url) {
-                            throw new Error('No compatible audio format was returned by YouTube.');
-                        }
+                        if (!format || !format.url) throw new Error('No compatible audio format.');
+                        if (format.contentLength && Number(format.contentLength) > 16 * 1024 * 1024) throw new Error('Audio > 16MB.');
 
-                        if (format.contentLength && Number(format.contentLength) > 16 * 1024 * 1024) {
-                            throw new Error('Audio is larger than WhatsApp audio upload limit.');
-                        }
-
-                        const audioStream = ytdl.downloadFromInfo(info, {
-                            format,
-                            highWaterMark: 1 << 20,
-                            dlChunkSize: 0
-                        });
-
+                        const audioStream = ytdl.downloadFromInfo(info, { format, highWaterMark: 1 << 20, dlChunkSize: 0 });
                         const chunks = [];
                         let totalBytes = 0;
 
                         for await (const chunk of audioStream) {
                             totalBytes += chunk.length;
-
                             if (totalBytes > 16 * 1024 * 1024) {
-                                audioStream.destroy(new Error('Audio exceeded the 16 MB upload limit.'));
-                                throw new Error('Audio is larger than WhatsApp audio upload limit.');
+                                audioStream.destroy(new Error('Audio > 16 MB.'));
+                                throw new Error('Audio > 16MB.');
                             }
-
                             chunks.push(chunk);
                         }
 
                         const audioBuffer = Buffer.concat(chunks);
-
-                        if (!audioBuffer.length) {
-                            throw new Error('YouTube returned an empty audio file.');
-                        }
+                        if (!audioBuffer.length) throw new Error('Empty audio file.');
 
                         await sock.sendMessage(mSms.chat, {
                             audio: audioBuffer,
@@ -360,28 +332,15 @@ async function startBot() {
 
                     } catch (e) {
                         console.error('[PLAY YOUTUBE ERROR]', e?.stack || e);
-
-                        await sock.sendMessage(mSms.chat, {
-                            text: '⚠️ *YouTube se audio nahi mil saka. Authorized backup source try ho raha hai...*'
-                        }, { quoted: mSms });
+                        await sock.sendMessage(mSms.chat, { text: '⚠️ *YouTube se audio nahi mil saka. Backup try ho raha hai...*' }, { quoted: mSms });
 
                         try {
-                            // FIRST: OPENVERSE
                             let backup = await downloadOpenverseAudio(q);
-
-                            // SECOND: INTERNET ARCHIVE
-                            if (!backup) {
-                                backup = await downloadAuthorizedArchiveAudio(q);
-                            }
+                            if (!backup) backup = await downloadAuthorizedArchiveAudio(q);
 
                             if (backup?.buffer?.length) {
-                                const extension = backup.mimetype === 'audio/mpeg' ? 'mp3' :
-                                    backup.mimetype === 'audio/mp4' ? 'm4a' :
-                                    backup.mimetype === 'audio/ogg' ? 'ogg' : 'wav';
-
-                                const safeTitle = String(backup.title || 'audio')
-                                    .replace(/[\\/:*?"<>|]/g, '')
-                                    .slice(0, 80) || 'audio';
+                                const extension = backup.mimetype === 'audio/mpeg' ? 'mp3' : backup.mimetype === 'audio/mp4' ? 'm4a' : backup.mimetype === 'audio/ogg' ? 'ogg' : 'wav';
+                                const safeTitle = String(backup.title || 'audio').replace(/[\\/:*?"<>|]/g, '').slice(0, 80) || 'audio';
 
                                 await sock.sendMessage(mSms.chat, {
                                     audio: backup.buffer,
@@ -395,23 +354,16 @@ async function startBot() {
                                 const licenseUrl = backup.licenseUrl || backup.license || 'Not provided';
 
                                 await sock.sendMessage(mSms.chat, {
-                                    text: `✅ *Backup audio source:* ${sourceName}\n*Title:* ${backup.title}${attribution}\n*Licence:* ${backup.license || 'Not provided'}\n*Licence URL:* ${licenseUrl}\n*Source URL:* ${backup.sourceUrl || 'Not provided'}`
+                                    text: `✅ *Backup source:* ${sourceName}\n*Title:* ${backup.title}${attribution}\n*Licence:* ${backup.license || 'Not provided'}\n*URL:* ${licenseUrl}`
                                 }, { quoted: mSms });
 
                             } else {
-                                throw new Error('Is search ke liye openly licensed/public-domain audio nahi mila.');
+                                throw new Error('Backup source se audio nahi mila.');
                             }
-
                         } catch (backupError) {
                             console.error('[PLAY FALLBACK ERROR]', backupError?.stack || backupError);
-
-                            const reason = /po.?token|sign in|bot|429|403|410|unavailable/i.test(e?.message || '')
-                                ? 'YouTube ne server request ko block kiya, aur authorized backup par is song ka licensed audio nahi mila.'
-                                : (backupError?.message || 'YouTube aur backup dono se audio nahi mil saka.');
-
-                            await sock.sendMessage(mSms.chat, {
-                                text: `❌ *Song download failed:* ${reason}\n\nKisi doosre song ka naam try karein.`
-                            }, { quoted: mSms });
+                            const reason = /po.?token|sign in|bot|429|403|410|unavailable/i.test(e?.message || '') ? 'YouTube blocked server request, backup not found.' : (backupError?.message || 'Download failed.');
+                            await sock.sendMessage(mSms.chat, { text: `❌ *Failed:* ${reason}` }, { quoted: mSms });
                         }
                     }
                 }
@@ -424,13 +376,10 @@ async function startBot() {
                     const contextInfo = normalizedMessage?.extendedTextMessage?.contextInfo;
                     let quotedContent = contextInfo?.quotedMessage;
 
-                    if (!quotedContent) {
-                        throw new Error('Photo/video par reply karke .vv bhejein.');
-                    }
+                    if (!quotedContent) throw new Error('Photo/video par reply karke .vv bhejein.');
 
                     for (let i = 0; i < 4; i++) {
                         const wrapperType = getContentType(quotedContent);
-
                         if (wrapperType === 'ephemeralMessage') {
                             quotedContent = quotedContent.ephemeralMessage?.message;
                         } else if (wrapperType === 'viewOnceMessage' || wrapperType === 'viewOnceMessageV2') {
@@ -438,73 +387,42 @@ async function startBot() {
                         } else {
                             break;
                         }
-
-                        if (!quotedContent) {
-                            throw new Error('Quoted message content is unavailable.');
-                        }
+                        if (!quotedContent) throw new Error('Quoted content unavailable.');
                     }
 
                     const mediaType = getContentType(quotedContent);
-
-                    if (!['imageMessage', 'videoMessage'].includes(mediaType)) {
-                        throw new Error('Reply kiya gaya message photo ya video nahi hai.');
-                    }
+                    if (!['imageMessage', 'videoMessage'].includes(mediaType)) throw new Error('Reply kiya gaya message photo/video nahi hai.');
 
                     const mediaMessage = quotedContent[mediaType];
+                    if (!mediaMessage?.mediaKey || (!mediaMessage?.url && !mediaMessage?.directPath)) throw new Error('Media data expired.');
 
-                    if (!mediaMessage?.mediaKey || (!mediaMessage?.url && !mediaMessage?.directPath)) {
-                        throw new Error('WhatsApp media data incomplete/expired hai. Sender se media dobara bhejne ko kahein.');
-                    }
-
-                    await sock.sendMessage(mSms.chat, {
-                        text: '⏳ *Downloading media...*'
-                    }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: '⏳ *Downloading media...*' }, { quoted: mSms });
 
                     const mediaKind = mediaType === 'imageMessage' ? 'image' : 'video';
                     const stream = await downloadContentFromMessage(mediaMessage, mediaKind);
-
                     const chunks = [];
                     let totalBytes = 0;
                     const maxBytes = mediaKind === 'video' ? 64 * 1024 * 1024 : 16 * 1024 * 1024;
 
                     for await (const chunk of stream) {
                         totalBytes += chunk.length;
-
-                        if (totalBytes > maxBytes) {
-                            throw new Error(`Media WhatsApp upload limit se bari hai (${Math.round(maxBytes / 1024 / 1024)} MB limit).`);
-                        }
-
+                        if (totalBytes > maxBytes) throw new Error(`Media size exceeded limit.`);
                         chunks.push(chunk);
                     }
 
                     const buffer = Buffer.concat(chunks);
-
-                    if (!buffer.length) {
-                        throw new Error('WhatsApp ne empty media return ki.');
-                    }
-
+                    if (!buffer.length) throw new Error('Empty media.');
                     const caption = `*Here is your media!*\n\n*Powered by ${BOT_NAME}*`;
 
                     if (mediaKind === 'image') {
-                        await sock.sendMessage(mSms.chat, {
-                            image: buffer,
-                            mimetype: mediaMessage.mimetype || 'image/jpeg',
-                            caption
-                        }, { quoted: mSms });
+                        await sock.sendMessage(mSms.chat, { image: buffer, mimetype: mediaMessage.mimetype || 'image/jpeg', caption }, { quoted: mSms });
                     } else {
-                        await sock.sendMessage(mSms.chat, {
-                            video: buffer,
-                            mimetype: mediaMessage.mimetype || 'video/mp4',
-                            caption
-                        }, { quoted: mSms });
+                        await sock.sendMessage(mSms.chat, { video: buffer, mimetype: mediaMessage.mimetype || 'video/mp4', caption }, { quoted: mSms });
                     }
 
                 } catch (e) {
                     console.error('[VV ERROR]', e?.stack || e);
-
-                    await sock.sendMessage(mSms.chat, {
-                        text: `❌ *Media download failed:* ${e?.message || 'Unknown error'}`
-                    }, { quoted: mSms });
+                    await sock.sendMessage(mSms.chat, { text: `❌ *Media download failed:* ${e?.message || 'Unknown error'}` }, { quoted: mSms });
                 }
             }
 
