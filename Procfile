@@ -1,1 +1,1 @@
-worker: npm start
+npm: npm start
